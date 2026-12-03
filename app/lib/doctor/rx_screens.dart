@@ -15,7 +15,7 @@ import '../core/look3d.dart';
 import '../core/phone.dart';
 import '../core/supa.dart';
 import '../core/widgets.dart';
-import '../patient/meds_screen.dart' show medForms, medFormInfo;
+import '../patient/meds_screen.dart' show medFormInfo, rxDrugForms;
 
 String _iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -261,8 +261,13 @@ class _Item {
   final dose = TextEditingController();
   final days = TextEditingController();
   final instructions = TextEditingController();
+  final focus = FocusNode();
   String? form;
   int? every = 8;
+  String? drugId; // set when picked from the doctor's medicine list
+  bool sold = false; // sold by strip
+  int? strips;
+  bool saveToList = false; // a new medicine: save it to the doctor's list
   Map<String, dynamic> toJson() => {
         'name': name.text.trim(),
         if (form != null) 'form': form,
@@ -270,6 +275,8 @@ class _Item {
         if (every != null) 'every_hours': every,
         if (int.tryParse(days.text.trim()) != null) 'days': int.parse(days.text.trim()),
         'instructions': instructions.text.trim(),
+        if (drugId != null) 'drug_id': drugId,
+        if (sold) 'strips': strips ?? 1,
       };
 }
 
@@ -292,10 +299,92 @@ class _RxComposerState extends State<RxComposer> {
   DateTime? _next;
   bool _addToMeds = true;
   Map<String, dynamic>? _header;
+  List<Map<String, dynamic>> _drugs = const [];
+
+  @override
+  void dispose() {
+    for (final i in _items) {
+      i.name.dispose();
+      i.dose.dispose();
+      i.days.dispose();
+      i.instructions.dispose();
+      i.focus.dispose();
+    }
+    _name.dispose();
+    _age.dispose();
+    _diagnosis.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadDrugs() async {
+    try {
+      final rows = await supa.from('drugs').select().eq('doctor_id', actingDoctorId()).order('name');
+      if (mounted) setState(() => _drugs = List<Map<String, dynamic>>.from(rows));
+    } catch (_) {/* suggestions are optional */}
+  }
+
+  void _applyDrug(_Item it, Map<String, dynamic> d) {
+    setState(() {
+      it.name.text = '${d['name']}';
+      it.drugId = d['id'] as String?;
+      it.form = d['form'] as String?;
+      if (it.dose.text.trim().isEmpty) it.dose.text = (d['default_dose'] as String?) ?? '';
+      it.sold = d['sold_in_strips'] == true;
+      if (it.sold) it.strips ??= (d['default_strips'] as num?)?.toInt() ?? 1;
+      it.saveToList = false;
+    });
+  }
+
+  /// Name field with suggestions from the doctor's list as they type.
+  Widget _drugField(_Item it) {
+    return RawAutocomplete<Map<String, dynamic>>(
+      textEditingController: it.name,
+      focusNode: it.focus,
+      displayStringForOption: (d) => '${d['name']}',
+      optionsBuilder: (v) {
+        final q = v.text.trim().toLowerCase();
+        if (q.isEmpty) return const Iterable<Map<String, dynamic>>.empty();
+        return _drugs.where((d) => '${d['name']}'.toLowerCase().contains(q)).take(6);
+      },
+      onSelected: (d) => _applyDrug(it, d),
+      fieldViewBuilder: (context, controller, focus, onSubmitted) => TextField(
+        controller: controller,
+        focusNode: focus,
+        onChanged: (_) => setState(() => it.drugId = null),
+        onSubmitted: (_) => onSubmitted(),
+        decoration: InputDecoration(labelText: tr('اسم الدوا', 'Medicine name'), hintText: tr('اكتب أول حروفه', 'Start typing')),
+      ),
+      optionsViewBuilder: (context, onSelected, options) => Align(
+        alignment: AlignmentDirectional.topStart,
+        child: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240, maxWidth: 320),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final d in options)
+                  ListTile(
+                    dense: true,
+                    title: Text('${d['name']}'),
+                    subtitle: Text(medFormInfo(d['form'] as String?).$2),
+                    onTap: () => onSelected(d),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadDrugs();
     rpc('rx_header', {'p_doctor': actingDoctorId()}).then((h) {
       if (!mounted || h is! Map) return;
       setState(() {
@@ -370,6 +459,19 @@ class _RxComposerState extends State<RxComposer> {
       }) as String?;
     }, success: _patientId != null ? tr('الروشتة وصلت للمريض ✓', 'Prescription sent to the patient ✓') : null);
     if (!ok || !mounted) return;
+    for (final i in _items) {
+      if (!i.saveToList || i.drugId != null || i.name.text.trim().isEmpty) continue;
+      try {
+        await supa.from('drugs').upsert({
+          'doctor_id': actingDoctorId(),
+          'name': i.name.text.trim(),
+          'form': i.form ?? 'other',
+          'default_dose': i.dose.text.trim().isEmpty ? null : i.dose.text.trim(),
+          'sold_in_strips': i.sold,
+          'default_strips': i.sold ? (i.strips ?? 1) : null,
+        }, onConflict: 'doctor_id,name,form', ignoreDuplicates: true);
+      } catch (_) {/* saving to the list is a bonus; the prescription is already saved */}
+    }
     final rx = {
       'id': id,
       'doctor_id': actingDoctorId(),
@@ -474,6 +576,21 @@ class _RxComposerState extends State<RxComposer> {
                   if (d != null) setState(() => _next = d);
                 },
               ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final (label, days) in [
+                    (tr('بعد أسبوع', '1 week'), 7),
+                    (tr('بعد أسبوعين', '2 weeks'), 14),
+                    (tr('بعد شهر', '1 month'), 30),
+                    (tr('بعد 3 شهور', '3 months'), 90),
+                  ])
+                    ActionChip(
+                      label: Text(label),
+                      onPressed: () => setState(() => _next = DateTime.now().add(Duration(days: days))),
+                    ),
+                ]),
+              ),
               if (_patientId != null)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -511,9 +628,7 @@ class _RxComposerState extends State<RxComposer> {
             CircleAvatar(radius: 14, backgroundColor: accent,
                 child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
             const SizedBox(width: 8),
-            Expanded(
-              child: TextField(controller: it.name, decoration: InputDecoration(labelText: tr('اسم الدوا', 'Medicine name'))),
-            ),
+            Expanded(child: _drugField(it)),
             if (_items.length > 1)
               IconButton(onPressed: () => setState(() => _items.removeAt(i)), icon: const Icon(Icons.delete_outline)),
           ]),
@@ -521,7 +636,7 @@ class _RxComposerState extends State<RxComposer> {
           SizedBox(
             height: 40,
             child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final f in medForms)
+              for (final f in rxDrugForms)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 6),
                   child: ChoiceChip(
@@ -540,6 +655,42 @@ class _RxComposerState extends State<RxComposer> {
             SizedBox(width: 90, child: TextField(controller: it.days, keyboardType: TextInputType.number,
                 decoration: InputDecoration(labelText: tr('أيام', 'Days')))),
           ]),
+          if (it.sold) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Text(tr('عدد الشرايط', 'Strips'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              IconButton(
+                onPressed: (it.strips ?? 1) > 1 ? () => setState(() => it.strips = (it.strips ?? 1) - 1) : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('${it.strips ?? 1}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              IconButton(
+                onPressed: () => setState(() => it.strips = (it.strips ?? 1) + 1),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ]),
+          ],
+          if (it.drugId == null && it.name.text.trim().isNotEmpty) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              value: it.sold,
+              onChanged: (v) => setState(() {
+                it.sold = v;
+                it.strips ??= 1;
+              }),
+              title: Text(tr('بيتباع شرايط؟', 'Sold by strip?')),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: it.saveToList,
+              onChanged: (v) => setState(() => it.saveToList = v ?? false),
+              title: Text(tr('احفظ في قايمتي', 'Save to my list')),
+            ),
+          ],
           const SizedBox(height: 8),
           DropdownButtonFormField<int?>(
             initialValue: it.every,

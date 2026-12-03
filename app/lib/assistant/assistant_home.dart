@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../clinic/assistant_register_screen.dart';
+import '../clinic/staff_messages_screen.dart';
 
 import '../common/announcements.dart';
 import '../common/chat_screens.dart';
@@ -35,6 +37,13 @@ class AssistantHome extends StatelessWidget {
         final tt = Theme.of(context).textTheme;
         void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
         final tiles = <Widget>[
+          if (can('bookings'))
+            Tile3D(icon: Icons.how_to_reg_rounded, color: Tone.blue, label: tr('تسجيل المرضى', 'Register patients'),
+                subtitle: tr('طابور النهارده لحظياً', 'Today’s queue, live'),
+                onTap: () => open(const AssistantRegisterScreen())),
+          Tile3D(icon: Icons.forum_rounded, color: Tone.sky, label: tr('رسايل للدكتور', 'Messages to doctor'),
+              subtitle: tr('ملحوظات وطلبات', 'Notes & requests'),
+              onTap: () => open(const StaffMessagesScreen())),
           if (can('bookings'))
             Tile3D(icon: Icons.campaign_rounded, color: Tone.orange, label: tr('دور الانتظار', 'Waiting queue'),
                 onTap: () => open(const QueueScreen())),

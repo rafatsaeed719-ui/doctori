@@ -51,6 +51,10 @@ insert into chk select 'queue: first patient is #1 (visit)',
 insert into chk select 'queue: second patient is #2',
   (select queue_no = 2 from visits where patient_id = 'c1000000-0000-0000-0000-000000000004');
 
+insert into care_links (patient_id, doctor_id, status)
+values ('c1000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000001', 'active'),
+       ('c1000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-000000000001', 'active');
+
 -- ---------- 2) a scheduled follow-up today ⇒ next registration becomes a revisit ----------
 insert into followups (patient_id, doctor_id, scheduled_at, title, created_by)
 values ('c1000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000001',
@@ -82,6 +86,12 @@ update prescriptions set next_visit = current_date + 14
 insert into chk select 'rx: changing next visit moves the same follow-up (no duplicate)',
   (select count(*) = 1 from followups where patient_id = 'c1000000-0000-0000-0000-000000000004' and status = 'scheduled'
      and (scheduled_at at time zone 'Africa/Cairo')::date = current_date + 14);
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'c1000000-0000-0000-0000-000000000002', false);
+insert into chk select 'clinic_patients: assistant sees the linked patients for search',
+  (select count(*) = 2 from clinic_patients('c1000000-0000-0000-0000-000000000001'));
+reset role;
 
 -- ---------- 4) RLS: assistant can register but not mark called / done ----------
 set role authenticated;

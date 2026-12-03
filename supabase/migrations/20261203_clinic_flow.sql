@@ -15,11 +15,13 @@
 -- =====================================================================
 
 -- ---------- الأنواع ----------
+-- نفس قايمة أشكال الأدوية اللي في التطبيق (medForms) + الأربعة اللي في المواصفات
 do $$ begin
   create type public.drug_form as enum
-    ('tablets','syrup','injection','cream','gel','drops','eye_drops','chewable','patch');
+    ('tablet','capsule','syrup','injection','drops','cream','inhaler','sachet','suppository','other',
+     'gel','eye_drops','chewable','patch');
 exception when duplicate_object then null; end $$;
--- tablets=أقراص syrup=شراب injection=حقن cream=كريم gel=جل drops=نقط
+-- tablet=أقراص syrup=شراب injection=حقن cream=كريم gel=جل drops=نقط
 -- eye_drops=قطرة chewable=مضغ patch=لصق
 
 do $$ begin
@@ -66,6 +68,21 @@ create table if not exists public.drugs (
   unique (doctor_id, name, form)
 );
 create index if not exists drugs_doctor_name_idx on public.drugs (doctor_id, lower(name));
+
+-- ---------- قايمة مرضى العيادة للأسستنت والدكتور ----------
+-- المرضى المرتبطين بالدكتور (للبحث والتسجيل). الأسستنت بيشوفها بصلاحية الحجز بدل صلاحية "المرضى".
+create or replace function public.clinic_patients(p_doctor uuid default null)
+returns table (patient_id uuid, patient_name text, phone text, avatar_url text, gender public.gender, age int)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.full_name, p.phone, p.avatar_url, p.gender,
+         case when p.birth_date is null then null else extract(year from age(p.birth_date))::int end
+    from care_links l
+    join profiles p on p.id = l.patient_id
+   where l.doctor_id = coalesce(p_doctor, auth.uid())
+     and l.status = 'active'
+     and public.is_clinic_member(coalesce(p_doctor, auth.uid()))
+   order by p.full_name;
+$$;
 
 -- ---------- الطابور (زيارات النهارده) ----------
 create table if not exists public.visits (
@@ -356,7 +373,7 @@ drop trigger if exists sync_diagnosis_notes on public.diagnosis_notes;
 create trigger sync_diagnosis_notes after insert or update or delete on public.diagnosis_notes
   for each row execute function public._sync_ping('medical');
 
-grant execute on function public.today_queue(uuid), public.doctor_monthly_income(uuid, int),
+grant execute on function public.clinic_patients(uuid), public.today_queue(uuid), public.doctor_monthly_income(uuid, int),
   public.admin_monthly_income(int), public.mark_missed_revisits(), public.is_clinic_member(uuid)
   to authenticated;
 

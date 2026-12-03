@@ -21,6 +21,9 @@ String _everyLabel(int h) => switch (h) {
 
 const medForms = ['tablet', 'capsule', 'syrup', 'injection', 'drops', 'cream', 'inhaler', 'sachet', 'suppository', 'other'];
 
+/// Forms a doctor can prescribe: the patient's forms + gel, eye drops, chewable and patch.
+const rxDrugForms = [...medForms, 'gel', 'eye_drops', 'chewable', 'patch'];
+
 /// Medicine type → emoji + name, so the patient knows exactly what they are taking.
 (String, String) medFormInfo(String? f) => switch (f) {
       'tablet' => ('💊', tr('أقراص', 'Tablets')),
@@ -33,6 +36,10 @@ const medForms = ['tablet', 'capsule', 'syrup', 'injection', 'drops', 'cream', '
       'sachet' => ('🥤', tr('أكياس فوار', 'Sachets')),
       'suppository' => ('💊', tr('لبوس', 'Suppository')),
       'other' => ('🩹', tr('أخرى', 'Other')),
+      'gel' => ('🧴', tr('جل', 'Gel')),
+      'eye_drops' => ('👁️', tr('قطرة', 'Eye drops')),
+      'chewable' => ('🍬', tr('مضغ', 'Chewable')),
+      'patch' => ('🩹', tr('لصق', 'Patch')),
       _ => ('💊', tr('غير محدد', 'Not set')),
     };
 
