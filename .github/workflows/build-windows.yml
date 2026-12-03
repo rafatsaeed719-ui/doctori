@@ -1,6 +1,8 @@
 name: Build Doctori Windows
 
 on:
+  push:
+    branches: [clinic-flow-20261203]
   workflow_dispatch:
 
 permissions:
