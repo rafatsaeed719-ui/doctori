@@ -1,0 +1,57 @@
+name: Build Doctori Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Windows project
+        run: |
+          flutter create --platforms=windows --project-name doctori .
+          if (Test-Path test) { Remove-Item -Recurse -Force test }
+
+      - name: Check server settings
+        run: |
+          if (-not (Test-Path env/doctori.json)) { Write-Error "app/env/doctori.json is missing"; exit 1 }
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Build Windows app
+        run: flutter build windows --release --dart-define-from-file=env/doctori.json
+
+      - name: Package
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath out/doctori-windows.zip -Force
+          Get-ChildItem out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: doctori-windows
+          path: app/out/doctori-windows.zip
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-build-${{ github.run_number }}
+          name: دكتوري ويندوز — نسخة ${{ github.run_number }}
+          body: نسخة ويندوز تجريبية. فك الضغط عن doctori-windows.zip وشغل doctori.exe.
+          files: app/out/doctori-windows.zip
