@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../clinic/diagnosis_view.dart';
 
 import '../core/avatar.dart';
 import '../core/l10n.dart';
@@ -61,6 +62,9 @@ class PatientFileScreen extends StatelessWidget {
       if (medical)
         (Tab(icon: const Icon(Icons.receipt_long_rounded), text: tr('الروشتات', 'Prescriptions')),
             PrescriptionsView(patientId: _id, patientName: patient['patient_name'] as String?)),
+      if (medical)
+        (Tab(icon: const Icon(Icons.psychology_alt_rounded), text: tr('التشخيص', 'Diagnosis')),
+            DiagnosisView(patientId: _id)),
       if (medical)
         (Tab(icon: const Icon(Icons.local_hospital_rounded), text: tr('العمليات', 'Surgeries')), SurgeriesView(patientId: _id)),
       if (followups)

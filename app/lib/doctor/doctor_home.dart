@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import '../clinic/doctor_queue_screen.dart';
+import '../clinic/drugs_screen.dart';
+import '../clinic/income_screen.dart';
+import '../clinic/revisits_corner_screen.dart';
+import '../clinic/staff_messages_screen.dart';
 
 import '../common/announcements.dart';
 import '../common/chat_screens.dart';
@@ -211,6 +216,18 @@ class _Dashboard extends StatelessWidget {
           ],
         ],
         TileGrid(children: [
+          Tile3D(icon: Icons.groups_rounded, color: Tone.blue, label: tr('طابور النهارده', 'Today’s queue'),
+              subtitle: tr('الأسستنت بيسجّل، وانت بتدخّل', 'Assistant registers, you call in'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DoctorQueueScreen()))),
+          Tile3D(icon: Icons.event_repeat_rounded, color: Tone.teal, label: tr('ركن الإعادة', 'Re-visits'),
+              subtitle: tr('الإعادات الجاية والفايتة', 'Coming and missed'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RevisitsCornerScreen()))),
+          Tile3D(icon: Icons.medication_rounded, color: Tone.purple, label: tr('قايمة الأدوية', 'Medicine list'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DrugsScreen()))),
+          Tile3D(icon: Icons.forum_rounded, color: Tone.sky, label: tr('رسايل الأسستنت', 'Assistant messages'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StaffMessagesScreen()))),
+          Tile3D(icon: Icons.show_chart_rounded, color: Tone.indigo, label: tr('الدخل الشهري', 'Monthly income'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IncomeScreen()))),
           Tile3D(icon: Icons.campaign_rounded, color: Tone.orange, label: tr('دور الانتظار', 'Waiting queue'),
               subtitle: tr('نادي اللي عليه الدور', 'Call the next patient'),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const QueueScreen()))),

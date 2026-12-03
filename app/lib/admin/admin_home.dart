@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../clinic/income_screen.dart';
 import '../common/announcements.dart';
 import '../common/settings_screen.dart';
 import '../core/avatar.dart';
@@ -163,6 +164,9 @@ class _Stats extends StatelessWidget {
                     Tile3D(icon: Icons.local_hospital_rounded, color: Tone.teal, label: tr('مركز طبي جديد', 'New medical center'),
                         subtitle: tr('بحساب لصاحب المركز', 'With an owner login'),
                         onTap: () => adminCreateCenter(context)),
+                    Tile3D(icon: Icons.show_chart_rounded, color: Tone.indigo, label: tr('دخل المنصة', 'Platform income'),
+                        subtitle: tr('الاشتراكات شهرياً', 'Subscriptions by month'),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IncomeScreen(admin: true)))),
                     Tile3D(icon: Icons.people_rounded, color: Tone.blue, label: tr('المستخدمين', 'Users'),
                         subtitle: tr('بحث وتعديل وحذف', 'Search, edit, delete'), onTap: () => goTo(1)),
                     Tile3D(icon: Icons.verified_user_rounded, color: Tone.orange, label: tr('توثيق الأطباء', 'Verify doctors'),

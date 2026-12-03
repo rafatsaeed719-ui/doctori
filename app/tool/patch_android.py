@@ -105,6 +105,25 @@ if kts.exists():
         g += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
     kts.write_text(g, encoding="utf-8")
 
+# Skip the lintVital* tasks: Android lint crashes inside some Flutter plugins
+# (e.g. image_picker_android) on the CI toolchain, and it is not needed for the APK.
+LINT_OFF_KTS = """
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) enabled = false
+    }
+}
+"""
+for root in ("android/build.gradle.kts", "android/build.gradle"):
+    rp = pathlib.Path(root)
+    if rp.exists():
+        rg = rp.read_text(encoding="utf-8")
+        if "lintVital" not in rg:
+            rp.write_text(rg + LINT_OFF_KTS, encoding="utf-8")
+        break
+else:
+    sys.exit("No root Android build.gradle found")
+
 # App icon (launcher + adaptive icon) generated from the Doctori logo.
 import shutil
 res_src = pathlib.Path("tool/android_res")

@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "supabase/setup/part*.sql"
+      - "supabase/migrations/20261203_clinic_flow.sql"
       - ".github/workflows/setup-database.yml"
 
 jobs:
@@ -50,6 +51,9 @@ jobs:
       - name: Run part 2 (functions, storage, accounts, admin)
         run: psql -h "${{ steps.conn.outputs.host }}" -p 5432 -U "postgres.$PROJECT_REF" -d postgres -v ON_ERROR_STOP=1 -q -f supabase/setup/part2.sql
 
+      - name: Run clinic flow migration (visits, drugs, diagnosis, staff messages, income)
+        run: psql -h "${{ steps.conn.outputs.host }}" -p 5432 -U "postgres.$PROJECT_REF" -d postgres -v ON_ERROR_STOP=1 -q -f supabase/migrations/20261203_clinic_flow.sql
+
       - name: Report
         run: |
           psql -h "${{ steps.conn.outputs.host }}" -p 5432 -U "postgres.$PROJECT_REF" -d postgres -c "
@@ -57,5 +61,7 @@ jobs:
               (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                 where n.nspname = 'public' and p.proname in ('get_my_context','admin_list_users','doctor_create_patient')) as app_functions,
               (select count(*) from public.specialties) as specialties,
+              (select count(*) from information_schema.tables where table_schema = 'public'
+                and table_name in ('visits','drugs','diagnosis_notes','staff_messages','subscription_payments')) as clinic_tables,
               (select count(*) from public.profiles) as accounts,
               (select role from public.profiles where lower(email) = 'rafatsaeed719@gmail.com') as owner_role;"
