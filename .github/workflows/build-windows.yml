@@ -38,8 +38,14 @@ jobs:
       - name: Build Windows app
         run: flutter build windows --release --dart-define-from-file=env/doctori.json
 
-      - name: Package
+      - name: Download Visual C++ runtime
         run: |
+          Invoke-WebRequest -Uri "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile app/installer/vc_redist.x64.exe
+
+      - name: Build installer
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\doctori.iss
           New-Item -ItemType Directory -Force out | Out-Null
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath out/doctori-windows.zip -Force
           Get-ChildItem out
@@ -48,12 +54,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: doctori-windows
-          path: app/out/doctori-windows.zip
+          path: |
+            app/out/doctori-setup.exe
+            app/out/doctori-windows.zip
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: win-build-${{ github.run_number }}
           name: دكتوري ويندوز — نسخة ${{ github.run_number }}
-          body: نسخة ويندوز تجريبية. فك الضغط عن doctori-windows.zip وشغل doctori.exe.
-          files: app/out/doctori-windows.zip
+          body: "نزّل doctori-setup.exe وثبّته على أي لاب ويندوز 64-bit (Windows 10 أو 11). ولو عايز نسخة من غير تثبيت، نزّل doctori-windows.zip."
+          files: |
+            app/out/doctori-setup.exe
+            app/out/doctori-windows.zip
